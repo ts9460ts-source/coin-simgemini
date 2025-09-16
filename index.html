@@ -68,6 +68,14 @@
                 <div id="resultsArea" class="space-y-6">
                     <canvas id="histogram" class="w-full h-96"></canvas>
                     <div class="overflow-x-auto">
+                        <h3 class="text-lg font-semibold mb-2 text-gray-800">度数分布表</h3>
+                        <table class="min-w-full bg-white border border-gray-200 text-sm">
+                            <tbody id="frequencyTable">
+                                <!-- JavaScriptによって動的に生成されます -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="overflow-x-auto">
                         <table class="min-w-full bg-white border border-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
@@ -132,6 +140,7 @@
             histogramData = {};
             clearCanvas();
             updateTable('-', '-', '-', '-');
+            document.getElementById('frequencyTable').innerHTML = '';
             initialMessage.style.display = 'flex';
             resultsArea.style.display = 'none';
         });
@@ -155,8 +164,15 @@
                 }
                 simulationData.push(headsCount);
             }
+
+            // ヒストグラム用のデータ作成
+            histogramData = {};
+            simulationData.forEach(count => {
+                histogramData[count] = (histogramData[count] || 0) + 1;
+            });
             
             updateStatistics();
+            updateFrequencyTable();
             draw();
         }
         
@@ -188,25 +204,47 @@
             document.getElementById('theoreticalStdDev').textContent = tStdDev;
         }
 
-        // Canvasのクリア
         function clearCanvas() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
+
+        // 度数分布表を更新
+        function updateFrequencyTable() {
+            const tableBody = document.getElementById('frequencyTable');
+            tableBody.innerHTML = ''; // 既存の表をクリア
+
+            const sortedKeys = Object.keys(histogramData).map(Number).sort((a, b) => a - b);
+
+            if (sortedKeys.length === 0) return;
+
+            const headsRow = document.createElement('tr');
+            headsRow.className = 'bg-gray-50';
+            let headsHtml = `<td class="px-4 py-2 text-left font-semibold text-gray-600 sticky left-0 bg-gray-50">表が出た回数</td>`;
+
+            const freqRow = document.createElement('tr');
+            let freqHtml = `<td class="px-4 py-2 text-left font-semibold text-gray-600 sticky left-0 bg-white">度数（セット数）</td>`;
+
+            sortedKeys.forEach(key => {
+                headsHtml += `<td class="px-4 py-2 text-center whitespace-nowrap font-medium text-gray-800">${key}</td>`;
+                freqHtml += `<td class="px-4 py-2 text-center whitespace-nowrap text-gray-600 font-mono">${histogramData[key]}</td>`;
+            });
+
+            headsRow.innerHTML = headsHtml;
+            freqRow.innerHTML = freqHtml;
+
+            tableBody.appendChild(headsRow);
+            tableBody.appendChild(freqRow);
+        }
+
 
         // ヒストグラムと正規分布曲線の描画
         function draw() {
             clearCanvas();
             
-            // ヒストグラム用のデータ作成
-            histogramData = {};
-            simulationData.forEach(count => {
-                histogramData[count] = (histogramData[count] || 0) + 1;
-            });
-            
             const keys = Object.keys(histogramData).map(Number).sort((a,b)=>a-b);
-            const minX = keys[0] > 5 ? keys[0] - 5 : 0;
-            const maxX = keys[keys.length -1] + 5;
-            const maxY = Math.max(...Object.values(histogramData));
+            const minX = keys.length > 0 ? (keys[0] > 5 ? keys[0] - 5 : 0) : 0;
+            const maxX = keys.length > 0 ? keys[keys.length -1] + 5 : 10;
+            const maxY = keys.length > 0 ? Math.max(...Object.values(histogramData)) : 0;
 
             // Canvasのサイズとマージン設定
             const margin = { top: 20, right: 20, bottom: 50, left: 50 };
@@ -258,7 +296,7 @@
             ctx.font = '12px sans-serif';
             const xTickInterval = Math.ceil((maxX - minX) / 10);
             for (let i = minX; i <= maxX; i++) {
-                 if (i % xTickInterval === 0) {
+                 if (i > 0 && i % xTickInterval === 0) {
                     const x = (i - minX + 0.5) * (width / (maxX - minX + 1));
                     ctx.fillText(i, x, height + 20);
                 }
@@ -319,3 +357,4 @@
     </script>
 </body>
 </html>
+
